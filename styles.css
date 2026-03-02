@@ -1,0 +1,83 @@
+:root {
+  --bg: #0b0c0f;
+  --fg: #e6e6e6;
+  --muted: #9aa0a6;
+  --accent: #5ab0ff;
+  --ok: #3ecf8e;
+  --warn: #ffb020;
+  --danger: #ff5d5d;
+  --panel: #14161a;
+  --panel-2: #1a1d22;
+  --border: #2a2f36;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+}
+
+header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+header h1 { margin: 0 0 6px; font-size: 20px; }
+header p { margin: 0; color: var(--muted); }
+
+.panel {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 16px;
+  padding: 16px;
+}
+
+.controls { display: grid; gap: 12px; align-content: start; }
+.group {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.group h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); }
+.row { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; margin: 8px 0; }
+.row.small { grid-template-columns: 1fr; }
+.help { color: var(--muted); }
+
+label { color: var(--fg); }
+input[type="text"], input[type="number"], input[type="file"] {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+}
+button {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: #1e2530;
+  color: var(--fg);
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+button:hover { background: #223042; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.viz { display: grid; gap: 10px; align-content: start; }
+#leaflet-map { width: 100%; height: 420px; background: #0e1116; border: 1px solid var(--border); border-radius: 8px; }
+#map-canvas { width: 900px; height: 900px; background: #0e1116; border: 1px solid var(--border); border-radius: 8px; }
+
+#preview { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+#log { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px; white-space: pre-wrap; }
+
+#area-info, #destinos-list { color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+
+@media (max-width: 1200px) {
+  .panel { grid-template-columns: 1fr; }
+  #map-canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+}

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Selector de Lugar de Ensayo</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      :root {
+        --bg: #0b0c0f;
+        --fg: #e6e6e6;
+        --muted: #9aa0a6;
+        --accent: #5ab0ff;
+        --panel: #14161a;
+        --border: #2a2f36;
+        --ok: #3ecf8e;
+        --warn: #ffb020;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Arial; background: var(--bg); color: var(--fg); }
+      header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+      header h1 { margin: 0; font-size: 18px; }
+
+      .layout { display: grid; grid-template-columns: 320px 1fr 420px; gap: 12px; padding: 12px; height: calc(100vh - 54px); }
+      .menu { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-y: auto; overflow-x: visible; }
+      .menu h2 { margin: 0 0 8px; font-size: 14px; color: var(--accent); }
+      .grupo { margin-bottom: 12px; }
+      .grupo label { display: block; margin: 6px 0; }
+      .grupo button { margin-right: 8px; }
+      .btn { appearance: none; border: 1px solid var(--border); background: #1e2530; color: var(--fg); border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+      .btn:hover { background: #223042; }
+      .preset-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 6px; }
+      .btn.preset { text-align: left; width: 100%; }
+
+      .contenido { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 0; }
+      #mapa { width: 100%; height: 70vh; background: #0e1116; border: 1px solid var(--border); border-radius: 8px; }
+      .info { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; }
+      .info h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); }
+      .info .contador { color: var(--muted); margin-bottom: 6px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      .fila-clickable { cursor: pointer; }
+      .fila-clickable:hover td { background: #1a2734; }
+      .fila-activa td { background: #203548; }
+      .dest-label {
+        background: #1a2734;
+        border: 1px solid #5ab0ff;
+        color: #e6e6e6;
+        border-radius: 10px;
+        padding: 1px 5px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .leyenda { color: var(--muted); font-size: 12px; margin-top: 6px; }
+      .sim-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+      .info-wrap { display: inline-block; position: relative; margin-left: 6px; cursor: help; color: var(--accent); font-weight: 600; }
+      .info-wrap .info-pop { display: none !important; }
+      #global-tooltip { position: fixed; display: none; max-width: 320px; background: var(--panel); border: 1px solid var(--border); padding: 8px; border-radius: 6px; color: var(--fg); z-index: 10000; box-shadow: 0 6px 18px rgba(0,0,0,0.5); pointer-events: none; }
+      .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: none; align-items: center; justify-content: center; z-index: 12000; padding: 16px; }
+      .modal-overlay.visible { display: flex; }
+      .modal-card { width: min(840px, 100%); max-height: 85vh; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+      .modal-card h3 { margin: 0 0 8px; color: var(--accent); }
+      .modal-card code { color: #bfe0ff; }
+      .modal-actions { margin-top: 10px; text-align: right; }
+
+      @media (max-width: 1280px) {
+        .layout { grid-template-columns: 280px 1fr; }
+      }
+      @media (max-width: 1024px) {
+        .layout { grid-template-columns: 1fr; height: unset; }
+        #mapa { height: 60vh; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Selector de Lugar de Ensayo</h1>
+    </header>
+
+    <main class="layout">
+      <aside class="menu">
+        <div class="grupo">
+          <h2>Agregar puntos desde el mapa</h2>
+          <label><input type="radio" name="modo" value="ninguno" checked /> No agregar</label>
+          <label><input type="radio" name="modo" value="origen" /> Agregar hogar participante</label>
+          <label><input type="radio" name="modo" value="destino" /> Agregar lugar de ensayo</label>
+          <div class="leyenda">Haz clic en el mapa para agregar puntos del tipo elegido.</div>
+        </div>
+        <div class="grupo">
+          <h2>Cargar archivos (GeoJSON)</h2>
+          <label for="archivo-origenes">Cargar hogares</label>
+          <input id="archivo-origenes" type="file" accept=".geojson,.json" />
+          <label for="archivo-destinos">Cargar lugares de ensayo</label>
+          <input id="archivo-destinos" type="file" accept=".geojson,.json" />
+          <div class="leyenda">Al cargar un archivo se reemplazan los puntos actuales.</div>
+        </div>
+        <div class="grupo">
+          <h2>Ingresar punto manualmente</h2>
+          <label for="form-tipo">Tipo de punto</label>
+          <select id="form-tipo">
+            <option value="origen" selected>Hogar participante</option>
+            <option value="destino">Lugar de ensayo</option>
+          </select>
+          <label for="form-lat">Latitud</label>
+          <input id="form-lat" type="number" step="0.000001" placeholder="-33.450000" value="-33.450000" min="-90" max="90" />
+          <label for="form-lon">Longitud</label>
+          <input id="form-lon" type="number" step="0.000001" placeholder="-70.660000" value="-70.660000" min="-180" max="180" />
+          <button id="btn-agregar-form" class="btn" style="margin-top:8px">Agregar punto</button>
+          <div class="leyenda">Rangos válidos: latitud [-90, 90], longitud [-180, 180].</div>
+        </div>
+        <div class="grupo">
+          <h2>Acciones</h2>
+          <button id="btn-limpiar-origenes" class="btn">Borrar hogares</button>
+          <button id="btn-limpiar-destinos" class="btn">Borrar lugares</button>
+          <button id="btn-limpiar-todo" class="btn">Borrar todo</button>
+        </div>
+        <div class="grupo">
+          <h2>Exportar</h2>
+          <button id="btn-exportar-matriz" class="btn">Descargar matriz de distancias (CSV)</button>
+          <button id="btn-exportar-origenes" class="btn">Hogares (GeoJSON)</button>
+          <button id="btn-exportar-destinos" class="btn">Lugares de ensayo (GeoJSON)</button>
+        </div>
+        <div class="grupo">
+          <h2>Perfiles rápidos</h2>
+          <div class="leyenda">Carga valores sugeridos para la simulación.</div>
+          <div class="preset-grid">
+            <button id="preset-distancia-estricta" class="btn preset">Distancia Estricta</button>
+            <button id="preset-aleatoriedad" class="btn preset">Aleatoriedad de lugares</button>
+            <button id="preset-distancia-fuerte" class="btn preset">Distancia fuerte y leve justicia</button>
+            <button id="preset-distancia-debil" class="btn preset">Distancia débil y alta justicia</button>
+          </div>
+        </div>
+        <div class="grupo">
+          <h2>Simulación semanal
+            <span class="info-wrap" aria-label="info">
+              ⓘ
+              <span class="info-pop">Cada semana se elige un lugar combinando cercanía y rotación justa. Así se evita que siempre gane el mismo lugar.</span>
+            </span>
+          </h2>
+          <label for="sim-semanas">Número de semanas</label>
+          <input id="sim-semanas" type="number" min="1" value="10" />
+          <label for="sim-alpha">Equilibrio cercanía/rotación (alpha, 0..1)
+            <span class="info-wrap">ⓘ<span class="info-pop">0 prioriza lugares cercanos. 1 prioriza que todos los lugares roten. Un valor intermedio mezcla ambos criterios.</span></span>
+          </label>
+          <input id="sim-alpha" type="number" min="0" max="1" step="0.01" value="0.2" />
+          <label for="sim-pmin">Cuota de aleatoriedad (p_min, 0..1)
+            <span class="info-wrap">ⓘ<span class="info-pop">Porcentaje total de azar en cada semana. Ejemplo: 0.03 = 3% de probabilidad repartida por igual entre todos los lugares.</span></span>
+          </label>
+          <input id="sim-pmin" type="number" min="0" max="1" step="0.001" value="0.03" />
+          <label for="sim-tau">Sensibilidad a la distancia (tau, opcional)
+            <span class="info-wrap">ⓘ<span class="info-pop">Tau está en metros. Valor bajo = favorece mucho los lugares cercanos. Valor alto = permite más participación de lugares lejanos. Si lo dejas vacío, se calcula automático según tus datos.</span></span>
+          </label>
+          <input id="sim-tau" type="number" step="1" placeholder="automático" />
+          <div id="sim-tau-ayuda" class="leyenda">Tau se mide en metros. Menor tau = más preferencia por lugares cercanos. Mayor tau = más permisivo con lugares lejanos. Guía general: 500-1500 m (fuerte cercanía), 1500-4000 m (equilibrado), más de 4000 m (suave).</div>
+          <label for="sim-seed">Semilla para repetir resultado (seed, opcional)
+            <span class="info-wrap">ⓘ<span class="info-pop">Si usas la misma semilla y los mismos datos, obtendrás el mismo resultado.</span></span>
+          </label>
+          <input id="sim-seed" type="number" placeholder="vacío = aleatorio" />
+          <label for="sim-runs">Cantidad de simulaciones para promedio</label>
+          <input id="sim-runs" type="number" min="1" value="100" />
+          <button id="btn-ver-formula" class="btn" style="margin-top:8px">Ver fórmula de simulación</button>
+          <button id="btn-simular" class="btn" style="margin-top:8px">Ejecutar simulación</button>
+          <button id="btn-exportar-simulacion-csv" class="btn" disabled>Descargar resultados (CSV)</button>
+          <button id="btn-exportar-simulacion-txt" class="btn" disabled>Descargar resultados (TXT)</button>
+          <button id="btn-exportar-simulacion-xlsx" class="btn" disabled>Descargar resultados (XLSX)</button>
+        </div>
+      </aside>
+
+      <section class="contenido">
+        <div id="mapa"></div>
+        <div class="info" id="panel-info">
+          <h3>Puntos cargados</h3>
+          <div class="contador" id="contador"></div>
+          <table>
+            <thead>
+              <tr><th>ID mapa</th><th>Tipo</th><th>Nombre</th><th>Latitud</th><th>Longitud</th></tr>
+            </thead>
+            <tbody id="tabla-puntos"></tbody>
+          </table>
+          <div class="leyenda">Haz clic en una fila de lugar para ubicarlo en el mapa. Puedes editar el nombre de cada lugar.</div>
+        </div>
+      </section>
+
+      <aside class="info" id="panel-resultados">
+        <h3>Resultados de simulación</h3>
+        <div class="sim-grid">
+          <div>
+            <div class="leyenda"><strong>Una simulación</strong></div>
+            <div id="sim-resumen" class="leyenda"></div>
+            <div class="leyenda">Haz clic en una semana para resaltar su lugar en el mapa.</div>
+            <div style="overflow:auto; max-height: 220px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px;">
+              <table>
+                <thead id="sim-head"></thead>
+                <tbody id="sim-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="leyenda"><strong>Promedio de varias simulaciones</strong></div>
+            <div id="sim-resumen-multi" class="leyenda"></div>
+            <div class="leyenda">Haz clic en un lugar para ubicarlo en el mapa.</div>
+            <div style="overflow:auto; max-height: 180px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px;">
+              <table>
+                <thead id="sim-head-multi"></thead>
+                <tbody id="sim-body-multi"></tbody>
+              </table>
+            </div>
+            <div style="margin-top: 6px;">
+              <canvas id="sim-chart" height="180"></canvas>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <div id="global-tooltip" role="tooltip" aria-hidden="true"></div>
+    <div id="modal-formula" class="modal-overlay" aria-hidden="true">
+      <div class="modal-card">
+        <h3>Cómo se calcula la simulación</h3>
+        <p>Para cada lugar de ensayo <code>j</code>, primero se calcula su distancia promedio a todos los hogares:</p>
+        <p><code>d_j = promedio(distancia(hogar_i, lugar_j))</code></p>
+        <p>Luego se obtiene una utilidad por cercanía:</p>
+        <p><code>u_j = exp(-d_j / tau)^2</code></p>
+        <p>Y un factor de justicia según cuántas veces ya se eligió ese lugar:</p>
+        <p><code>f_j = 1 / (1 + c_j)</code></p>
+        <p>El puntaje base del lugar combina ambos efectos:</p>
+        <p><code>score_j = u_j * ((1 - alpha) + alpha * f_j)</code></p>
+        <p>Se normaliza para obtener probabilidad base:</p>
+        <p><code>p_base_j = score_j / SUM(score_k)</code></p>
+        <p>Finalmente se agrega una cuota total de aleatoriedad <code>p_min</code> repartida entre todos los lugares:</p>
+        <p><code>p_j = (1 - p_min) * p_base_j + p_min / m</code></p>
+        <p>Con esas probabilidades se hace un sorteo semanal. Por eso un lugar con mayor probabilidad no siempre gana en una semana puntual, pero sí tenderá a ganar más en muchas repeticiones.</p>
+        <p class="leyenda">Interpretación rápida: <code>tau</code> bajo favorece más cercanía, <code>alpha</code> alto sube justicia/rotación, <code>p_min</code> alto aumenta azar.</p>
+        <div class="modal-actions">
+          <button id="btn-cerrar-formula" class="btn">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/proj4@2.9.1/dist/proj4.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="main.js"></script>
+  </body>
+  </html>
